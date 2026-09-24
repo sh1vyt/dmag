@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "generatedAt": "2026-10-21",
+  "repository": {
+    "name": "dmag-content-repository",
+    "description": "Layout and migration contract for Markdown content assets and supporting tooling."
+  },
+  "directories": {
+    "content": {
+      "path": "content",
+      "purpose": "Canonical, migrated Markdown assets grouped by year.",
+      "yearPattern": "content/<year>/"
+    },
+    "core": {
+      "path": "src/core",
+      "purpose": "Pure, dependency-free domain logic for parsing, hashing and inventorying content."
+    },
+    "scripts": {
+      "path": "scripts",
+      "purpose": "Executable CLI entry points that compose src/core with Node.js I/O."
+    },
+    "tests": {
+      "path": "tests",
+      "purpose": "Unit and integration tests executed with node --test."
+    },
+    "docs": {
+      "path": "docs",
+      "purpose": "Generated inventory reports and architectural documentation."
+    }
+  },
+  "content": {
+    "extension": ".md",
+    "rootScanDepth": 1,
+    "separator": "--",
+    "filenamePattern": {
+      "regex": "^(?<year>\\d{4})\\s*(?<title>.+?)--(?<source>[^--]+)\\.md$",
+      "description": "Optional 4-digit year prefix followed by title, a '--' separator and a source suffix."
+    },
+    "sourceSuffix": {
+      "separator": "--",
+      "normalize": "trim"
+    },
+    "baseline": {
+      "year": "2026",
+      "cohortSize": 60,
+      "scope": "All root-level 2026 Markdown files are inventoried; the first 60 sorted files form the baseline migration cohort."
+    },
+    "migration": {
+      "mode": "non-destructive-copy",
+      "steps": [
+        "Hash the source file with SHA-256 and record metadata in the inventory.",
+        "Copy the file into content/<year>/ preserving its original filename.",
+        "Recompute the destination hash and require an exact match before marking status 'verified'.",
+        "Keep root files untouched until a later milestone explicitly authorizes cleanup."
+      ],
+      "statuses": ["planned", "copied", "verified", "skipped"],
+      "initialStatus": "planned",
+      "preserveRootFiles": true
+    }
+  },
+  "inventory": {
+    "output": "docs/content-inventory.md",
+    "sortBy": ["year", "filename"],
+    "hashAlgorithm": "sha256"
+  }
+}
