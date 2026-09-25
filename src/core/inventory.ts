@@ -160,3 +160,9 @@ export function buildInventory(options: InventoryOptions): InventoryReport {
     entries,
   };
 }
+
+/** Escape pipe characters so values remain valid inside Markdown tables. */
+export function escapeTableCell(value: string): string {
+  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
