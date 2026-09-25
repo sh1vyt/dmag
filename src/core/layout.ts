@@ -58,3 +58,54 @@ export function loadLayout(configPath: string): LayoutConfig {
 
   return validateLayout(parsed);
 }
+
+export function validateLayout(value: unknown): LayoutConfig {
+  if (typeof value !== 'object' || value === null) {
+    throw new LayoutError('Layout config must be a JSON object');
+  }
+  const config = value as Record<string, unknown>;
+  if (config.version !== 1) {
+    throw new LayoutError(`Unsupported layout config version: ${String(config.version)}`);
+  }
+
+  const directories = config.directories as Record<string, unknown> | undefined;
+  if (!directories || typeof directories !== 'object') {
+    throw new LayoutError('Layout config must define "directories"');
+  }
+  for (const key of ['content', 'core', 'scripts', 'tests', 'docs']) {
+    const spec = directories[key] as Record<string, unknown> | undefined;
+    if (!spec || typeof spec.path !== 'string' || spec.path.length === 0) {
+      throw new LayoutError(`Missing directory spec for "${key}"`);
+    }
+  }
+
+  const content = config.content as Record<string, unknown> | undefined;
+  if (!content || typeof content !== 'object') {
+    throw new LayoutError('Layout config must define "content"');
+  }
+  const baseline = content.baseline as Record<string, unknown> | undefined;
+  if (!baseline || !/^\d{4}$/.test(String(baseline.year))) {
+    throw new LayoutError('content.baseline.year must be a 4-digit year');
+  }
+  if (!Number.isInteger(baseline.cohortSize) || (baseline.cohortSize as number) < 0) {
+    throw new LayoutError('content.baseline.cohortSize must be a non-negative integer');
+  }
+
+  const inventory = config.inventory as Record<string, unknown> | undefined;
+  if (!inventory || typeof inventory.output !== 'string' || inventory.output.length === 0) {
+    throw new LayoutError('Layout config must define "inventory.output"');
+  }
+  if (inventory.hashAlgorithm !== 'sha256') {
+    throw new LayoutError(`Unsupported hash algorithm: ${String(inventory.hashAlgorithm)}`);
+  }
+
+  const migration = content.migration as Record<string, unknown> | undefined;
+  if (!migration || !Array.isArray(migration.statuses) || migration.statuses.length === 0) {
+    throw new LayoutError('content.migration.statuses must be a non-empty array');
+  }
+  if (!migration.statuses.includes(migration.initialStatus)) {
+    throw new LayoutError('content.migration.initialStatus must appear in statuses');
+  }
+
+  return config as unknown as LayoutConfig;
+}
