@@ -87,3 +87,76 @@ function resolveStatus(sourceHash: string, destinationPath: string): {
     migrationStatus: destinationSha256 === sourceHash ? 'verified' : 'copied',
   };
 }
+
+export function buildInventory(options: InventoryOptions): InventoryReport {
+  const root = resolve(options.root);
+  const baselineYear = options.baselineYear ?? '2026';
+  const cohortSize = options.cohortSize ?? 60;
+  const separator = options.separator ?? '--';
+  const contentDir = options.contentDir ?? join(root, 'content');
+  const generatedAt = options.generatedAt ?? new Date().toISOString().slice(0, 10);
+
+  if (!/^\d{4}$/.test(baselineYear)) {
+    throw new Error(`Invalid baselineYear: ${baselineYear}`);
+  }
+  if (!Number.isInteger(cohortSize) || cohortSize < 0) {
+    throw new Error(`Invalid cohortSize: ${cohortSize}`);
+  }
+
+  const files = listRootMarkdown(root);
+  const statusCounts: Record<MigrationStatus, number> = {
+    planned: 0,
+    copied: 0,
+    verified: 0,
+    skipped: 0,
+  };
+  let baselineIndex = 0;
+
+  const entries: InventoryEntry[] = files.map((filename) => {
+    const path = join(root, filename);
+    const data = readFileSync(path);
+    const sha256 = sha256Buffer(data);
+    const parsed: ParsedContentFilename | null = tryParseContentFilename(filename, separator);
+    const year = parsed?.year ?? null;
+    const baselineCohort =
+      year === baselineYear && baselineIndex < cohortSize ? (baselineIndex++, true) : false;
+    const destinationPath = join(contentDir, year ?? 'undated', filename);
+    const { destinationSha256, migrationStatus } = parsed
+      ? resolveStatus(sha256, destinationPath)
+      : { destinationSha256: null, migrationStatus: 'skipped' as MigrationStatus };
+
+    statusCounts[migrationStatus]++;
+
+    return {
+      filename,
+      path,
+      relativePath: relative(root, path).replace(/\\/g, '/'),
+      sizeBytes: statSync(path).size,
+      sha256,
+      year,
+      title: parsed?.title ?? filename.replace(/\.md$/i, ''),
+      source: parsed?.source ?? 'unknown',
+      parsed: parsed !== null,
+      parseError: parsed ? null : 'filename does not match year/title--source.md',
+      baselineCohort,
+      destinationPath,
+      destinationSha256,
+      migrationStatus,
+    };
+  });
+
+  return {
+    generatedAt,
+    root,
+    relativeRoot: relative(process.cwd(), root).replace(/\\/g, '/') || '.',
+    algorithm: 'sha256',
+    baselineYear,
+    cohortSize,
+    totalFiles: entries.length,
+    baselineFiles: entries.filter((e) => e.baselineCohort).length,
+    parsedFiles: entries.filter((e) => e.parsed).length,
+    unparsedFiles: entries.filter((e) => !e.parsed).length,
+    statusCounts,
+    entries,
+  };
+}
