@@ -55,3 +55,7 @@ export function runInventory(argv: string[] = [], options: InventoryCliOptions =
     return { code: 1, error };
   }
 }
+
+if (process.argv[1] && import.meta.url === `file://${resolve(process.argv[1]).replace(/\\/g, '/')}`) {
+  process.exitCode = runInventory(process.argv.slice(2)).code;
+}
