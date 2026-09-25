@@ -166,3 +166,43 @@ export function escapeTableCell(value: string): string {
   return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 }
 
+export function renderInventoryMarkdown(report: InventoryReport): string {
+  const lines: string[] = [
+    '# Content Inventory Baseline',
+    '',
+    `Generated: ${report.generatedAt}`,
+    '',
+    `- Algorithm: \`${report.algorithm}\``,
+    `- Root scanned: \`${report.relativeRoot ?? 'root'}\``,
+    `- Baseline year: ${report.baselineYear} (cohort size ${report.cohortSize})`,
+    `- Total Markdown files: ${report.totalFiles}`,
+    `- Baseline cohort files: ${report.baselineFiles}`,
+    `- Parsed filenames: ${report.parsedFiles} (unparsed: ${report.unparsedFiles})`,
+    `- Migration status: planned=${report.statusCounts.planned}, copied=${report.statusCounts.copied}, verified=${report.statusCounts.verified}, skipped=${report.statusCounts.skipped}`,
+    '',
+    '## Baseline Cohort',
+    '',
+    '| # | Filename | Title | Source | Size (bytes) | SHA-256 | Status |',
+    '| ---: | --- | --- | --- | ---: | --- | --- |',
+  ];
+
+  const baseline = report.entries.filter((e) => e.baselineCohort);
+  baseline.forEach((entry, idx) => {
+    lines.push(
+      `| ${idx + 1} | ${escapeTableCell(entry.filename)} | ${escapeTableCell(entry.title)} | ${escapeTableCell(entry.source)} | ${entry.sizeBytes} | \`${entry.sha256}\` | ${entry.migrationStatus} |`,
+    );
+  });
+
+  lines.push('', '## All Root Files', '', '| Filename | Year | Title | Source | SHA-256 | In Cohort | Status |', '| --- | --- | --- | --- | --- | --- | --- |');
+  for (const entry of report.entries) {
+    lines.push(
+      `| ${escapeTableCell(entry.filename)} | ${entry.year ?? '-'} | ${escapeTableCell(entry.title)} | ${escapeTableCell(entry.source)} | \`${entry.sha256}\` | ${entry.baselineCohort ? 'yes' : 'no'} | ${entry.migrationStatus} |`,
+    );
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+export function parseFilenameStrict(filename: string, separator?: string): ParsedContentFilename {
+  return parseContentFilename(filename, separator);
+}
