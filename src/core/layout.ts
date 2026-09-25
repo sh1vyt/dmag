@@ -33,3 +33,28 @@ export interface LayoutConfig {
   };
   inventory: { output: string; sortBy: string[]; hashAlgorithm: string };
 }
+
+export class LayoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LayoutError';
+  }
+}
+
+export function loadLayout(configPath: string): LayoutConfig {
+  let raw: string;
+  try {
+    raw = readFileSync(configPath, 'utf8');
+  } catch (cause) {
+    throw new LayoutError(`Cannot read layout config at ${configPath}: ${(cause as Error).message}`);
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (cause) {
+    throw new LayoutError(`Invalid JSON in ${configPath}: ${(cause as Error).message}`);
+  }
+
+  return validateLayout(parsed);
+}
