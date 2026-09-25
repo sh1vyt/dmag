@@ -37,3 +37,53 @@ export interface InventoryReport {
   entries: InventoryEntry[];
 }
 
+export interface InventoryOptions {
+  root: string;
+  baselineYear?: string;
+  cohortSize?: number;
+  separator?: string;
+  contentDir?: string;
+  generatedAt?: string;
+  hashAlgorithm?: 'sha256';
+}
+
+export function sha256Buffer(data: Buffer | string): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+export function sha256File(filePath: string): string {
+  return sha256Buffer(readFileSync(filePath));
+}
+
+export function listRootMarkdown(root: string): string[] {
+  let names: string[];
+  try {
+    names = readdirSync(root);
+  } catch (cause) {
+    throw new Error(`Cannot scan root directory ${root}: ${(cause as Error).message}`);
+  }
+  return names
+    .filter((name) => name.toLowerCase().endsWith('.md'))
+    .filter((name) => {
+      try {
+        return statSync(join(root, name)).isFile();
+      } catch {
+        return false;
+      }
+    })
+    .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+}
+
+function resolveStatus(sourceHash: string, destinationPath: string): {
+  destinationSha256: string | null;
+  migrationStatus: MigrationStatus;
+} {
+  if (!existsSync(destinationPath)) {
+    return { destinationSha256: null, migrationStatus: 'planned' };
+  }
+  const destinationSha256 = sha256File(destinationPath);
+  return {
+    destinationSha256,
+    migrationStatus: destinationSha256 === sourceHash ? 'verified' : 'copied',
+  };
+}
