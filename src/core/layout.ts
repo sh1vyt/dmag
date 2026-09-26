@@ -109,3 +109,24 @@ export function validateLayout(value: unknown): LayoutConfig {
 
   return config as unknown as LayoutConfig;
 }
+
+export function resolveLayoutPaths(configPath: string, config: LayoutConfig): {
+  root: string;
+  contentDir: string;
+  coreDir: string;
+  scriptsDir: string;
+  testsDir: string;
+  docsDir: string;
+  inventoryFile: string;
+} {
+  const root = resolve(dirname(configPath), '..');
+  return {
+    root,
+    contentDir: resolve(root, config.directories.content.path),
+    coreDir: resolve(root, config.directories.core.path),
+    scriptsDir: resolve(root, config.directories.scripts.path),
+    testsDir: resolve(root, config.directories.tests.path),
+    docsDir: resolve(root, config.directories.docs.path),
+    inventoryFile: resolve(root, config.inventory.output),
+  };
+}
