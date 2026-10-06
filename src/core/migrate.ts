@@ -9,3 +9,13 @@ export interface MigrationResult {
   reason: string;
 }
 
+export interface MigrationSummary {
+  configPath: string;
+  total: number;
+  copied: number;
+  verified: number;
+  skipped: number;
+  results: MigrationResult[];
+}
+
+/** Non-destructive copy of the baseline cohort into content/<year>/ with hash verification. */
