@@ -12,3 +12,11 @@ export class FilenameParseError extends Error {
     this.name = 'FilenameParseError';
   }
 }
+
+const DEFAULT_SEPARATOR = '--';
+const FILENAME_RE = /^(?:(?<year>\d{4})\s+)?(?<stem>.+?)(?<sep>--)(?<source>[^--]+)\.md$/;
+
+/**
+ * Parse a Markdown content filename into year, title and source suffix.
+ * The `year` prefix is optional so non-year files can be classified too.
+ */
