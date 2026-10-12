@@ -20,3 +20,35 @@ const FILENAME_RE = /^(?:(?<year>\d{4})\s+)?(?<stem>.+?)(?<sep>--)(?<source>[^--
  * Parse a Markdown content filename into year, title and source suffix.
  * The `year` prefix is optional so non-year files can be classified too.
  */
+export function parseContentFilename(filename: string, separator: string = DEFAULT_SEPARATOR): ParsedContentFilename {
+  if (typeof filename !== 'string' || filename.trim().length === 0) {
+    throw new FilenameParseError(String(filename), 'filename must be a non-empty string');
+  }
+  if (!filename.endsWith('.md')) {
+    throw new FilenameParseError(filename, 'expected .md extension');
+  }
+  if (separator.length === 0) {
+    throw new FilenameParseError(filename, 'separator must be non-empty');
+  }
+
+  const escaped = separator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^(?:(?<year>\\d{4})\\s+)?(?<stem>.+?)(?<sep>${escaped})(?<source>.+)\\.md$`);
+  const match = re.exec(filename);
+  if (!match || !match.groups) {
+    throw new FilenameParseError(filename, 'does not match "<year >title--source.md"');
+  }
+
+  const stem = match.groups.stem.trim();
+  const source = match.groups.source.trim();
+  if (stem.length === 0 || source.length === 0 || source.includes(separator)) {
+    throw new FilenameParseError(filename, 'title or source suffix is empty/ambiguous');
+  }
+
+  return {
+    filename,
+    year: match.groups.year ?? null,
+    title: stem,
+    source,
+    stem: `${stem}${separator}${source}`,
+  };
+}
