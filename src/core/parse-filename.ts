@@ -52,3 +52,17 @@ export function parseContentFilename(filename: string, separator: string = DEFAU
     stem: `${stem}${separator}${source}`,
   };
 }
+
+/** Safely parse, returning null instead of throwing on malformed names. */
+export function tryParseContentFilename(
+  filename: string,
+  separator: string = DEFAULT_SEPARATOR,
+): ParsedContentFilename | null {
+  try {
+    return parseContentFilename(filename, separator);
+  } catch {
+    return null;
+  }
+}
+
+export const DEFAULT_FILENAME_PATTERN = FILENAME_RE;
