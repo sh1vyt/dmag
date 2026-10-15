@@ -31,3 +31,52 @@ function fixture(): { dir: string; configPath: string } {
   }), 'utf8');
   return { dir, configPath };
 }
+
+describe('buildInventory', () => {
+  it('hashes, classifies and limits the baseline cohort', () => {
+    const { dir } = fixture();
+    try {
+      writeFileSync(join(dir, '2026 甲--来源A.md'), 'alpha', 'utf8');
+      writeFileSync(join(dir, '2026 乙--来源B.md'), 'beta', 'utf8');
+      writeFileSync(join(dir, '2026 丙--来源C.md'), 'gamma', 'utf8');
+      writeFileSync(join(dir, '2027 丁--来源D.md'), 'delta', 'utf8');
+      writeFileSync(join(dir, 'broken.md'), 'x', 'utf8');
+
+      const report = buildInventory({ root: dir, baselineYear: '2026', cohortSize: 2, generatedAt: '2026-10-21' });
+      assert.equal(report.totalFiles, 5);
+      assert.equal(report.baselineFiles, 2);
+      assert.equal(report.parsedFiles, 4);
+      assert.equal(report.unparsedFiles, 1);
+      assert.equal(report.entries.find((e) => e.filename === '2026 甲--来源A.md')?.sha256, sha256Buffer('alpha'));
+      assert.equal(report.entries.find((e) => e.filename === '2026 甲--来源A.md')?.source, '来源A');
+      assert.equal(report.entries.find((e) => e.filename === 'broken.md')?.migrationStatus, 'skipped');
+      assert.equal(report.statusCounts.planned, 4);
+      assert.equal(report.statusCounts.skipped, 1);
+
+      const md = renderInventoryMarkdown(report);
+      assert.match(md, /## Baseline Cohort/);
+      assert.match(md, /sha256/);
+      assert.equal(md.split('| `').length - 1, 10); // 5 entries in both tables
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('validates options and scans only root files', () => {
+    const { dir } = fixture();
+    try {
+      assert.throws(() => buildInventory({ root: dir, baselineYear: '26' }), /Invalid baselineYear/);
+      assert.throws(() => buildInventory({ root: dir, cohortSize: -1 }), /Invalid cohortSize/);
+      assert.throws(() => buildInventory({ root: join(dir, 'missing') }), /Cannot scan root/);
+      mkdirSync(join(dir, 'content'), { recursive: true });
+      writeFileSync(join(dir, 'content', 'nested--src.md'), 'nested', 'utf8');
+      assert.equal(buildInventory({ root: dir }).totalFiles, 0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('escapes pipe characters in Markdown table cells', () => {
+    assert.equal(escapeTableCell('a|b\nc'), 'a\\|b c');
+  });
+});
