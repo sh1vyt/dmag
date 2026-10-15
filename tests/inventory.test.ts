@@ -80,3 +80,33 @@ describe('buildInventory', () => {
     assert.equal(escapeTableCell('a|b\nc'), 'a\\|b c');
   });
 });
+
+describe('migrateBaselineCohort', () => {
+  it('copies non-destructively and verifies destination hashes', () => {
+    const { dir, configPath } = fixture();
+    try {
+      writeFileSync(join(dir, '2026 甲--来源A.md'), 'alpha', 'utf8');
+      writeFileSync(join(dir, '2026 乙--来源B.md'), 'beta', 'utf8');
+      writeFileSync(join(dir, '2026 丙--来源C.md'), 'gamma', 'utf8');
+
+      const dry = migrateBaselineCohort(configPath, { dryRun: true });
+      assert.equal(dry.copied, 2);
+      assert.equal(existsSync(join(dir, 'content/2026/2026 甲--来源A.md')), false);
+
+      const first = migrateBaselineCohort(configPath);
+      assert.equal(first.copied, 2);
+      assert.equal(existsSync(join(dir, 'content/2026/2026 甲--来源A.md')), true);
+      assert.equal(existsSync(join(dir, '2026 甲--来源A.md')), true);
+
+      const second = migrateBaselineCohort(configPath);
+      assert.equal(second.verified, 2);
+      assert.equal(second.skipped, 0);
+
+      writeFileSync(join(dir, 'content/2026/2026 乙--来源B.md'), 'corrupted', 'utf8');
+      const third = migrateBaselineCohort(configPath);
+      assert.equal(third.skipped, 1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
