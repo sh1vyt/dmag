@@ -1,3 +1,5 @@
+import { parseLegacyPath, parseSourceSuffix, parseTitle } from './content-model/index.ts';
+
 export interface ParsedContentFilename {
   filename: string;
   year: string | null;
