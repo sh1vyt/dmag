@@ -14,6 +14,7 @@ export class FilenameParseError extends Error {
   constructor(filename: string, reason: string) {
     super(`Cannot parse content filename "${filename}": ${reason}`);
     this.name = 'FilenameParseError';
+    this.filename = filename;
   }
 }
 
