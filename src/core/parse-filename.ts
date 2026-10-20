@@ -9,7 +9,9 @@ export interface ParsedContentFilename {
 }
 
 export class FilenameParseError extends Error {
-  constructor(public readonly filename: string, reason: string) {
+  readonly filename: string;
+
+  constructor(filename: string, reason: string) {
     super(`Cannot parse content filename "${filename}": ${reason}`);
     this.name = 'FilenameParseError';
   }
