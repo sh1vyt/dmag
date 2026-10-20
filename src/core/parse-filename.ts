@@ -22,7 +22,8 @@ export const DEFAULT_SEPARATOR = '--';
 
 /**
  * Parse a Markdown content filename into year, title and source suffix.
- * The `year` prefix is optional so non-year files can be classified too.
+ * Delegates to the canonical content-model helpers; the year prefix is optional
+ * so non-year files can be classified too.
  */
 export function parseContentFilename(filename: string, separator: string = DEFAULT_SEPARATOR): ParsedContentFilename {
   if (typeof filename !== 'string' || filename.trim().length === 0) {
