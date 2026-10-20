@@ -25,7 +25,10 @@ export const DEFAULT_SEPARATOR = '--';
  * Delegates to the canonical content-model helpers; the year prefix is optional
  * so non-year files can be classified too.
  */
-export function parseContentFilename(filename: string, separator: string = DEFAULT_SEPARATOR): ParsedContentFilename {
+export function parseContentFilename(
+  filename: string,
+  separator: string = DEFAULT_SEPARATOR,
+): ParsedContentFilename {
   if (typeof filename !== 'string' || filename.trim().length === 0) {
     throw new FilenameParseError(String(filename), 'filename must be a non-empty string');
   }
