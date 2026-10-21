@@ -111,3 +111,44 @@ export function inferTopic(title: string): ContentTopic {
   }
   return '综合资讯';
 }
+
+/** Build a stable document id from year and zero-based cohort order. */
+export function makeContentId(year: string, index: number): string {
+  if (!/^\d{4}$/.test(year)) {
+    throw new ContentModelError(`Invalid content year: ${year}`);
+  }
+  if (!Number.isInteger(index) || index < 0) {
+    throw new ContentModelError(`Invalid content index: ${index}`);
+  }
+  return `${year}-${String(index + 1).padStart(4, '0')}`;
+}
+
+export interface BuildMetadataOptions {
+  legacyPath: string;
+  id: string;
+  status?: ContentStatus;
+  separator?: string;
+  usedSlugs?: ReadonlySet<string>;
+  slugOptions?: SlugOptions;
+}
+
+/** Construct complete frontmatter metadata from a legacy root-relative path. */
+export function buildContentMetadata(options: BuildMetadataOptions): ContentMetadata {
+  const { parsedTitle } = parseLegacyPath(options.legacyPath, options.separator);
+  const slug = makeUniqueSlug(
+    normalizeSlug(parsedTitle.title, options.slugOptions),
+    options.usedSlugs ?? new Set<string>(),
+    options.slugOptions,
+  );
+  return {
+    id: options.id,
+    slug,
+    title: parsedTitle.title,
+    source: parsedTitle.source,
+    topic: inferTopic(parsedTitle.title),
+    status: options.status ?? 'migrated',
+    legacy_path: options.legacyPath.replace(/\\/g, '/'),
+  };
+}
+
+/** Parse a legacy root Markdown path into year, clean title, source and suffix data. */
