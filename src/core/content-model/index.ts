@@ -50,3 +50,64 @@ export interface ParsedTitle {
   title: string;
 }
 
+export class ContentModelError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ContentModelError';
+  }
+}
+
+const DEFAULT_SEPARATOR = '--';
+const YEAR_PREFIX_RE = /^(\d{4})\s+(.+)$/;
+const FRONTMATTER_DELIMITER = '---';
+
+/** Split a filename stem into its title part and source suffix. */
+export function parseSourceSuffix(stem: string, separator: string = DEFAULT_SEPARATOR): ParsedSourceSuffix {
+  if (typeof stem !== 'string' || stem.trim().length === 0) {
+    throw new ContentModelError('stem must be a non-empty string');
+  }
+  if (separator.length === 0) {
+    throw new ContentModelError('separator must be non-empty');
+  }
+  const clean = stem.replace(/\.md$/i, '').trim();
+  const lastIndex = clean.lastIndexOf(separator);
+  if (lastIndex <= 0) {
+    throw new ContentModelError(`cannot find source suffix in "${stem}"`);
+  }
+  const title = clean.slice(0, lastIndex).trim();
+  const source = clean.slice(lastIndex + separator.length).trim();
+  if (title.length === 0 || source.length === 0 || source.includes(separator)) {
+    throw new ContentModelError(`ambiguous title/source split in "${stem}"`);
+  }
+  return { stem: title, source, separator };
+}
+
+/** Strip the optional four-digit year prefix from a parsed title. */
+export function parseTitle(rawTitle: string): ParsedTitle {
+  if (typeof rawTitle !== 'string' || rawTitle.trim().length === 0) {
+    throw new ContentModelError('title must be a non-empty string');
+  }
+  const trimmed = rawTitle.trim();
+  const match = YEAR_PREFIX_RE.exec(trimmed);
+  if (match) {
+    return { year: match[1], title: match[2].trim() };
+  }
+  return { year: null, title: trimmed };
+}
+
+/** Derive a coarse topic label from title keywords. */
+export function inferTopic(title: string): ContentTopic {
+  const rules: Array<[ContentTopic, RegExp]> = [
+    ['风险辨识', /骗局|是不是|能不能|靠谱|揭秘|辟谣|上头|怎么办|套路|真假|有规律吗|稳赚真能/],
+    ['平台网址', /平台|官网|网址|网站|下载|app|登录|开户|注册|首页|入口|全站|手机版|客户端|大厅|邀请码/],
+    ['走势数据', /走势|开奖|结果|和值|合值|大小|单双|赔率|公式|计算|倍投|杀龙|连线|答案|复式/],
+    ['技巧计划', /计划|技巧|口诀|攻略|方法|教程|稳赚|必中|预测|规律|导师|带赚|倍投方案|赢钱/],
+    ['资讯科普', /科普|指南|解读|解析|报道|简报|速览|观察|资讯|介绍|是什么|百科|专栏|教学|看点/],
+  ];
+  for (const [topic, pattern] of rules) {
+    if (pattern.test(title)) {
+      return topic;
+    }
+  }
+  return '综合资讯';
+}
