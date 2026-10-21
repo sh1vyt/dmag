@@ -28,3 +28,36 @@ const DEFAULT_FALLBACK = 'document';
  * Unicode letters and digits (including CJK) are preserved; punctuation and
  * whitespace collapse into a single separator.
  */
+export function normalizeSlug(input: string, options: SlugOptions = {}): string {
+  if (typeof input !== 'string') {
+    throw new SlugError('slug input must be a string');
+  }
+  const maxLength = options.maxLength ?? DEFAULT_MAX_LENGTH;
+  const separator = options.separator ?? DEFAULT_SEPARATOR;
+  const fallback = options.fallback ?? DEFAULT_FALLBACK;
+
+  if (!Number.isInteger(maxLength) || maxLength < 1) {
+    throw new SlugError(`Invalid maxLength: ${String(maxLength)}`);
+  }
+  if (separator.length === 0 || !/^[\p{L}\p{N}_-]+$/u.test(separator)) {
+    throw new SlugError(`Invalid slug separator: ${separator}`);
+  }
+
+  let normalized = input
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, separator)
+    .replace(new RegExp(`${escapeRegExp(separator)}{2,}`, 'g'), separator)
+    .replace(new RegExp(`^${escapeRegExp(separator)}|${escapeRegExp(separator)}$`, 'g'), '');
+
+  if (normalized.length > maxLength) {
+    normalized = normalized.slice(0, maxLength);
+    const lastSeparator = normalized.lastIndexOf(separator);
+    if (lastSeparator > Math.floor(maxLength / 2)) {
+      normalized = normalized.slice(0, lastSeparator);
+    }
+    normalized = normalized.replace(new RegExp(`${escapeRegExp(separator)}+$`), '');
+  }
+
+  return normalized.length > 0 ? normalized : fallback;
+}
