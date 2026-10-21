@@ -51,14 +51,6 @@ export function parseContentFilename(
   } catch (cause) {
     throw new FilenameParseError(filename, (cause as Error).message);
   }
-
-  return {
-    filename,
-    year: match.groups.year ?? null,
-    title: stem,
-    source,
-    stem: `${stem}${separator}${source}`,
-  };
 }
 
 /** Safely parse, returning null instead of throwing on malformed names. */
