@@ -75,3 +75,7 @@ export function makeUniqueSlug(base: string, used: ReadonlySet<string>, options:
   }
   return `${normalized}${separator}${suffix}`;
 }
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
