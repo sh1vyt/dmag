@@ -65,4 +65,7 @@ export function tryParseContentFilename(
   }
 }
 
-export const DEFAULT_FILENAME_PATTERN = FILENAME_RE;
+export const DEFAULT_FILENAME_PATTERN =
+  /^(?:(?<year>\d{4})\s+)?(?<stem>.+?)--(?<source>[^--]+)\.md$/;
+
+export { parseSourceSuffix, parseTitle };
