@@ -61,3 +61,17 @@ export function normalizeSlug(input: string, options: SlugOptions = {}): string 
 
   return normalized.length > 0 ? normalized : fallback;
 }
+
+/** Build a slug unique within `used`, appending -2, -3, ... on collision. */
+export function makeUniqueSlug(base: string, used: ReadonlySet<string>, options: SlugOptions = {}): string {
+  const normalized = normalizeSlug(base, options);
+  if (!used.has(normalized)) {
+    return normalized;
+  }
+  const separator = options.separator ?? DEFAULT_SEPARATOR;
+  let suffix = 2;
+  while (used.has(`${normalized}${separator}${suffix}`)) {
+    suffix++;
+  }
+  return `${normalized}${separator}${suffix}`;
+}
