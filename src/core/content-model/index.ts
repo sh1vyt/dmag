@@ -152,3 +152,47 @@ export function buildContentMetadata(options: BuildMetadataOptions): ContentMeta
 }
 
 /** Parse a legacy root Markdown path into year, clean title, source and suffix data. */
+export function parseLegacyPath(legacyPath: string, separator: string = DEFAULT_SEPARATOR): {
+  filename: string;
+  year: string | null;
+  parsedTitle: ParsedTitle;
+  sourceSuffix: ParsedSourceSuffix;
+} {
+  if (typeof legacyPath !== 'string' || legacyPath.trim().length === 0) {
+    throw new ContentModelError('legacyPath must be a non-empty string');
+  }
+  const filename = legacyPath.replace(/\\/g, '/').split('/').pop() ?? '';
+  if (!filename.toLowerCase().endsWith('.md')) {
+    throw new ContentModelError(`expected a .md filename in "${legacyPath}"`);
+  }
+  const sourceSuffix = parseSourceSuffix(filename, separator);
+  const parsedTitle = parseTitle(sourceSuffix.stem);
+  return { filename, year: parsedTitle.year, parsedTitle, sourceSuffix };
+}
+
+/** Escape a scalar for YAML double-quoted frontmatter. */
+export function escapeYamlScalar(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t');
+}
+
+/** Serialize metadata as a YAML frontmatter block including trailing blank line. */
+export function serializeFrontmatter(metadata: ContentMetadata): string {
+  for (const field of FRONTMATTER_FIELDS) {
+    const value = metadata[field];
+    if (typeof value !== 'string' || value.length === 0) {
+      throw new ContentModelError(`frontmatter field "${field}" must be a non-empty string`);
+    }
+    if (value.includes('\n') || value.includes('\r')) {
+      throw new ContentModelError(`frontmatter field "${field}" must be single-line`);
+    }
+  }
+  const lines = FRONTMATTER_FIELDS.map((field) => `${field}: "${escapeYamlScalar(metadata[field])}"`);
+  return `${FRONTMATTER_DELIMITER}\n${lines.join('\n')}\n${FRONTMATTER_DELIMITER}\n\n`;
+}
+
+/** Parse a YAML frontmatter block; returns null when the document has none. */
