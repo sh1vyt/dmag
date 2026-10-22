@@ -196,3 +196,72 @@ export function serializeFrontmatter(metadata: ContentMetadata): string {
 }
 
 /** Parse a YAML frontmatter block; returns null when the document has none. */
+export function parseFrontmatter(document: string): {
+  metadata: Partial<Record<FrontmatterField, string>>;
+  body: string;
+} | null {
+  if (typeof document !== 'string') {
+    throw new ContentModelError('document must be a string');
+  }
+  const normalized = document.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  if (!normalized.startsWith(`${FRONTMATTER_DELIMITER}\n`)) {
+    return null;
+  }
+  const end = normalized.indexOf(`\n${FRONTMATTER_DELIMITER}`, FRONTMATTER_DELIMITER.length);
+  if (end === -1) {
+    throw new ContentModelError('unterminated frontmatter block');
+  }
+  const header = normalized.slice(FRONTMATTER_DELIMITER.length, end);
+  const body = normalized.slice(end + `\n${FRONTMATTER_DELIMITER}`.length).replace(/^\n/, '');
+  const metadata: Partial<Record<FrontmatterField, string>> = {};
+
+  for (const line of header.split('\n')) {
+    if (line.trim().length === 0) {
+      continue;
+    }
+    const match = /^([a-z_]+):\s*(.*)$/.exec(line);
+    if (!match) {
+      throw new ContentModelError(`invalid frontmatter line: ${line}`);
+    }
+    const field = match[1] as FrontmatterField;
+    if (!FRONTMATTER_FIELDS.includes(field)) {
+      continue;
+    }
+    const raw = match[2].trim();
+    metadata[field] = raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2
+      ? unescapeYamlScalar(raw.slice(1, -1))
+      : raw;
+  }
+  return { metadata, body };
+}
+
+function unescapeYamlScalar(value: string): string {
+  return value
+    .replace(/\\r/g, '\r')
+    .replace(/\\n/g, '\n')
+    .replace(/\\t/g, '\t')
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, '\\');
+}
+
+/** Attach frontmatter to a document body, replacing any existing frontmatter. */
+export function applyFrontmatter(metadata: ContentMetadata, body: string): string {
+  return `${serializeFrontmatter(metadata)}${body.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')}`;
+}
+
+/** Remove frontmatter, if present, and return only the body. */
+export function stripFrontmatter(document: string): string {
+  return parseFrontmatter(document)?.body ?? document;
+}
+
+/** Validate that parsed frontmatter contains every required field. */
+export function validateFrontmatter(metadata: Partial<Record<FrontmatterField, string>>): ContentMetadata {
+  for (const field of FRONTMATTER_FIELDS) {
+    const value = metadata[field];
+    if (typeof value !== 'string' || value.length === 0) {
+      throw new ContentModelError(`missing required frontmatter field "${field}"`);
+    }
+  }
+  return metadata as ContentMetadata;
+}
+
