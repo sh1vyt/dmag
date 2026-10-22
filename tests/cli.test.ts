@@ -40,10 +40,7 @@ describe('inventory-content CLI', () => {
       assert.equal(result.code, 0);
       assert.equal(result.report?.baselineFiles, 1);
       for (const sub of ['content/2026', 'src/core', 'scripts', 'tests', 'docs']) {
-        assert.ok(existsSync(join(dir, sub)) === false || sub === 'content/2026');
-      }
-      for (const sub of ['content/2026', 'src/core', 'scripts', 'tests', 'docs']) {
-        assert.ok(require('node:fs').statSync(join(dir, sub)).isDirectory());
+        assert.ok(statSync(join(dir, sub)).isDirectory());
       }
       const report = readFileSync(join(dir, 'docs/content-inventory.md'), 'utf8');
       assert.match(report, /2026 测试--来源\.md/);
