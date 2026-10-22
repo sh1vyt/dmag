@@ -68,11 +68,3 @@ describe('inventory-content CLI', () => {
   });
 });
 
-function existsSync(p: string): boolean {
-  try {
-    require('node:fs').accessSync(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
