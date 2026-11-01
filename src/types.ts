@@ -93,3 +93,35 @@ export interface ParsedDocument {
   bodyBytes: number;
 }
 
+export interface DocumentRecord {
+  /** POSIX-style path relative to the content root. */
+  path: string;
+  bytes: number;
+  sha256: string;
+  bodyChars: number;
+  fields: ParsedDocument & { slug: string };
+  issues: ValidationIssue[];
+  valid: boolean;
+}
+
+export interface InputFile {
+  relPath: string;
+  bytes: Uint8Array;
+  /** Whether the resolved file on disk is a symbolic link. */
+  isSymlink?: boolean;
+}
+
+export interface ValidationReport {
+  version: number;
+  rootDir: string;
+  totals: {
+    scanned: number;
+    valid: number;
+    invalid: number;
+    warnings: number;
+    errors: number;
+  };
+  records: DocumentRecord[];
+  quarantined: QuarantineEntry[];
+}
+
