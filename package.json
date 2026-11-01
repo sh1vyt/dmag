@@ -1,0 +1,25 @@
+{
+  "name": "dmag-content-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Boundary validation, quarantine with repair suggestions, and deterministic builds for Markdown content sets.",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "dmag": "./src/cli.ts"
+  },
+  "scripts": {
+    "start": "node src/cli.ts check",
+    "validate": "node src/cli.ts validate",
+    "quarantine": "node src/cli.ts quarantine",
+    "build": "node src/cli.ts build",
+    "check": "node src/cli.ts check",
+    "restore": "node src/cli.ts restore",
+    "test": "node --test"
+  }
+}
