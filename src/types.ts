@@ -47,3 +47,24 @@ export type RuleCode =
   | 'BODY_EMPTY'
   | 'BODY_TOO_SHORT'
   | 'BODY_TOO_LONG';
+
+export interface ValidationIssue {
+  code: RuleCode;
+  field: FieldName;
+  severity: Severity;
+  message: string;
+  suggestion: string;
+}
+
+export interface Limits {
+  maxPathLength: number;
+  maxFileBytes: number;
+  minBodyChars: number;
+  maxBodyChars: number;
+  maxTitleChars: number;
+  maxSourceChars: number;
+  maxCategoryChars: number;
+  maxSlugLength: number;
+  minYear: number;
+  maxYear: number;
+}
