@@ -68,3 +68,28 @@ export interface Limits {
   minYear: number;
   maxYear: number;
 }
+
+export interface PipelineConfig {
+  rootDir: string;
+  contentDir: string;
+  quarantineDir: string;
+  outputDir: string;
+  limits: Limits;
+  strictCategories: boolean;
+  allowedCategories: string[];
+  allowedExtensions: string[];
+  now: Date;
+}
+
+export interface ParsedDocument {
+  title: string;
+  year: number | null;
+  date: string | null;
+  datePrecision: 'none' | 'year' | 'day';
+  updatedAt: string | null;
+  source: string;
+  category: string;
+  bodyChars: number;
+  bodyBytes: number;
+}
+
