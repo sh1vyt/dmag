@@ -125,3 +125,40 @@ export interface ValidationReport {
   quarantined: QuarantineEntry[];
 }
 
+export interface QuarantineEntry {
+  originalPath: string;
+  quarantinePath: string;
+  sha256: string;
+  bytes: number;
+  rules: RuleCode[];
+  issues: ValidationIssue[];
+  suggestions: string[];
+  quarantinedAt: string;
+  mode: 'copy' | 'move';
+}
+
+export interface QuarantineManifest {
+  version: number;
+  rootDir: string;
+  quarantineDir: string;
+  entries: QuarantineEntry[];
+}
+
+export interface BuildArtifact {
+  version: number;
+  contentHash: string;
+  documentCount: number;
+  documents: Array<{
+    path: string;
+    bytes: number;
+    sha256: string;
+    bodyChars: number;
+    title: string;
+    date: string | null;
+    datePrecision: 'none' | 'year' | 'day';
+    updatedAt: string | null;
+    source: string;
+    category: string;
+    slug: string;
+  }>;
+}
