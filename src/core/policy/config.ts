@@ -52,3 +52,45 @@ export interface PolicyReportConfig {
   indexOutput: string;
   quarantineManifest: string;
 }
+
+export interface ContentPolicyConfig {
+  version: number;
+  generatedAt: string;
+  description: string;
+  matching: PolicyMatchConfig;
+  approval: PolicyApprovalConfig;
+  rules: PolicyRule[];
+  exemptions: PolicyExemptionsConfig;
+  report: PolicyReportConfig;
+}
+
+export class PolicyConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PolicyConfigError';
+  }
+}
+
+const SEVERITIES: ReadonlySet<string> = new Set(['critical', 'high', 'medium', 'low']);
+const ACTIONS: ReadonlySet<string> = new Set(['quarantine', 'review', 'allow']);
+const STATUSES: ReadonlySet<string> = new Set(['pending', 'approved', 'rejected', 'needs_revision']);
+const CATEGORIES: ReadonlySet<string> = new Set([
+  'illegal_lottery',
+  'guaranteed_return',
+  'official_impersonation',
+  'misleading_classification',
+  'other',
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function requireString(value: unknown, label: string): string {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new PolicyConfigError(`${label} must be a non-empty string`);
+  }
+  return value;
+}
+
+/** Validate an untrusted JSON object against the policy config contract. */
