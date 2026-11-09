@@ -242,3 +242,20 @@ export function validatePolicyConfig(value: unknown): ContentPolicyConfig {
     report,
   };
 }
+
+/** Load and validate a content policy JSON file. */
+export function loadPolicyConfig(configPath: string): ContentPolicyConfig {
+  let raw: string;
+  try {
+    raw = readFileSync(configPath, 'utf8');
+  } catch (cause) {
+    throw new PolicyConfigError(`Cannot read content policy at ${configPath}: ${(cause as Error).message}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (cause) {
+    throw new PolicyConfigError(`Invalid JSON in ${configPath}: ${(cause as Error).message}`);
+  }
+  return validatePolicyConfig(parsed);
+}
