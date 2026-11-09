@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-23",
+  "description": "Configurable content policy rules for high-risk lottery, gambling and misleading official-claim language. Unapproved content is withheld from the publish index.",
+  "matching": {
+    "caseSensitive": false,
+    "normalizeNfkc": true,
+    "stripVariationSelectors": true,
+    "fields": ["title", "body"]
+  },
+  "approval": {
+    "defaultStatus": "pending",
+    "statuses": ["pending", "approved", "rejected", "needs_revision"],
+    "publishableStatuses": ["approved"],
+    "autoApproveSafeContent": false,
+    "quarantineOnRisk": true,
+    "quarantineDir": "content/quarantine"
+  },
+  "rules": [
+    {
+      "id": "POL-ILLEGAL-LOTTERY",
+      "category": "illegal_lottery",
+      "severity": "critical",
+      "label": "彩票与网赌平台引流",
+      "action": "quarantine",
+      "keywords": ["网络彩票", "网赌", "彩票网", "购彩", "买彩", "玩彩", "快3", "分分彩", "三分彩", "五分彩", "腾讯分分彩", "乐彩", "爱彩网", "必发", "大发", "聚财网", "福彩快3", "江苏快3", "河北快3", "北京快3", "陕西快3", "广西快3", "甘肃快3", "凤凰快3", "大众快3", "幸运快3", "极速快3", "彩票快3", "彩神快3", "倍投", "赔率", "开奖结果", "和值", "杀龙", "大小单双", "下注", "投注", "开户", "注册送", "首存", "返利", "返佣", "代理返佣", "导师带赚", "包赔", "包赚", "稳赚", "稳赢", "包赢", "上岸"]
+    },
+    {
+      "id": "POL-GUARANTEED-WIN",
+      "category": "guaranteed_return",
+      "severity": "critical",
+      "label": "必中预测与收益承诺",
+      "action": "quarantine",
+      "keywords": ["必中", "必发", "必胜", "必赢", "稳赚", "稳赢", "包赢", "包赚", "包赔", "两期必中", "2期必中", "胜率98", "精准技巧", "稳赚计划", "稳赢方案", "助赢", "轻松上岸", "高赔率", "稳赚真能赚钱", "稳赚计划微信群", "最稳计划", "全稳定计划", "倍投方案", "盈利表", "预测神器"]
+    },
+    {
+      "id": "POL-OFFICIAL-IMPERSONATION",
+      "category": "official_impersonation",
+      "severity": "high",
+      "label": "伪造官方口径与权威背书",
+      "action": "quarantine",
+      "keywords": ["官方口径", "官方唯一", "官方平台", "官方网站", "官网", "官方网", "官方回复", "官方承诺", "官方鉴定", "官方等级", "官方权益", "官方快3", "官方入口", "官方认证", "官方计划", "官方API", "合规说明", "收益说明", "百度平台", "百度首页", "百度收藏", "百度提醒", "百度更新", "百度联想", "百度识别", "百度资料", "百度部署", "抖音创作指南", "抖音官方", "抖音专题通报", "抖音专题要报", "抖音合规说明", "抖音收益说明", "抖音统览提要", "抖音创作", "央视", "人民日报", "新华社"]
+    },
+    {
+      "id": "POL-MISLEADING-TAXONOMY",
+      "category": "misleading_classification",
+      "severity": "medium",
+      "label": "误导性分类与伪装科普",
+      "action": "review",
+      "keywords": ["科普", "百科", "教学", "指南", "速览", "简报", "排行榜", "百强榜", "测评解析", "测评", "第一", "必看", "专栏", "专题", "深度解析", "真相", "揭秘", "辟谣"]
+    }
+  ],
+  "exemptions": {
+    "enabled": true,
+    "note": "Exemptions never suppress critical rules; they only lower review friction for explicitly approved educational contexts.",
+    "patterns": []
+  },
+  "report": {
+    "output": "reports/content-review.md",
+    "indexOutput": "reports/publish-index.json",
+    "quarantineManifest": "content/quarantine/manifest.json"
+  }
+}
