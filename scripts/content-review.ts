@@ -116,3 +116,72 @@ export function syncQuarantine(
   }
   return quarantineDir;
 }
+
+export function runContentReview(argv: string[] = [], options: ContentReviewCliOptions = {}): ContentReviewCliResult {
+  const rootDir = resolve(options.rootDir ?? '.');
+  const configPath = resolve(options.configPath ?? 'config/content-policy.json');
+  const reviewStatePath = options.reviewStatePath === undefined
+    ? join(rootDir, 'config/review-state.json')
+    : options.reviewStatePath;
+  const write = options.write ?? !argv.includes('--no-write');
+  const json = options.json ?? argv.includes('--json');
+  const quiet = options.quiet ?? argv.includes('--quiet');
+
+  try {
+    const config = loadPolicyConfig(configPath);
+    const reviewState = loadReviewState(
+      reviewStatePath,
+      config.approval.defaultStatus,
+      config.approval.statuses,
+    );
+    const documents = readInputDocuments(rootDir, config.approval.quarantineDir);
+    const report = evaluatePolicy(documents, {
+      config,
+      reviewState,
+      generatedAt: options.generatedAt,
+      configPath: resolve(configPath),
+    });
+    const publishIndex = buildPublishIndex(report);
+
+    let quarantineDir = resolve(rootDir, config.approval.quarantineDir);
+    if (write) {
+      quarantineDir = syncQuarantine(
+        rootDir,
+        report,
+        config,
+        resolve(rootDir, config.report.quarantineManifest),
+        false,
+      );
+      const reportPath = resolve(rootDir, config.report.output);
+      mkdirSync(dirname(reportPath), { recursive: true });
+      writeFileSync(reportPath, renderPolicyReportMarkdown(report), 'utf8');
+      const indexPath = resolve(rootDir, config.report.indexOutput);
+      mkdirSync(dirname(indexPath), { recursive: true });
+      writeFileSync(indexPath, JSON.stringify(publishIndex, null, 2) + '\n', 'utf8');
+    } else {
+      syncQuarantine(
+        rootDir,
+        report,
+        config,
+        resolve(rootDir, config.report.quarantineManifest),
+        true,
+      );
+    }
+
+    const output = json
+      ? JSON.stringify({ report, publishIndex }, null, 2)
+      : renderPolicyReportMarkdown(report);
+    if (!quiet) {
+      process.stdout.write(
+        json
+          ? output + '\n'
+          : `content-review: scanned=${report.totals.scanned} publishable=${report.totals.publishable} quarantined=${report.totals.quarantined} hits=${report.totals.hits}\n`,
+      );
+    }
+    return { code: 0, report, publishIndex, output, quarantineDir };
+  } catch (cause) {
+    const error = cause instanceof Error ? cause.message : String(cause);
+    process.stderr.write(`content-review: ${error}\n`);
+    return { code: 1, error };
+  }
+}
