@@ -65,3 +65,54 @@ function quarantineFilename(path: string): string {
   return path.replace(/[\\/]/g, '__').replace(/[^a-zA-Z0-9\u4e00-\u9fff._-]/g, '_');
 }
 
+export function syncQuarantine(
+  rootDir: string,
+  report: PolicyReport,
+  config: ContentPolicyConfig,
+  manifestPath: string,
+  dryRun: boolean,
+): string {
+  const quarantineDir = resolve(rootDir, config.approval.quarantineDir);
+  if (!dryRun) {
+    mkdirSync(quarantineDir, { recursive: true });
+  }
+  const manifest = {
+    version: 1,
+    generatedAt: report.generatedAt,
+    quarantineDir: config.approval.quarantineDir,
+    entries: report.documents.filter((doc) => doc.quarantined).map((doc) => ({
+      originalPath: doc.path,
+      quarantinePath: `${config.approval.quarantineDir}/${quarantineFilename(doc.path)}`,
+      sha256: doc.sha256,
+      riskLevel: doc.riskLevel,
+      reviewStatus: doc.reviewStatus,
+      ruleIds: doc.ruleIds,
+      reason: doc.reason,
+    })),
+  };
+
+  if (!dryRun) {
+    for (const entry of manifest.entries) {
+      const source = join(rootDir, entry.originalPath);
+      const destination = join(rootDir, entry.quarantinePath);
+      if (existsSync(source)) {
+        const bytes = readFileSync(source);
+        if (!existsSync(destination) || sha256Buffer(bytes) !== sha256Buffer(readFileSync(destination))) {
+          mkdirSync(dirname(destination), { recursive: true });
+          copyFileSync(source, destination);
+        }
+      }
+    }
+    // Remove stale quarantined copies whose documents were approved or removed.
+    const active = new Set(manifest.entries.map((e) => e.quarantinePath));
+    for (const name of listRootMarkdown(quarantineDir)) {
+      const rel = `${config.approval.quarantineDir}/${name}`;
+      if (!active.has(rel)) {
+        unlinkSync(join(quarantineDir, name));
+      }
+    }
+    mkdirSync(dirname(manifestPath), { recursive: true });
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  }
+  return quarantineDir;
+}
