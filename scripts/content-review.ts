@@ -34,3 +34,34 @@ export interface ContentReviewCliOptions {
   generatedAt?: string;
 }
 
+export interface ContentReviewCliResult {
+  code: number;
+  report?: PolicyReport;
+  publishIndex?: PublishIndex;
+  output?: string;
+  error?: string;
+  quarantineDir?: string;
+}
+
+function readInputDocuments(rootDir: string, separator: string): PolicyInputDocument[] {
+  return listRootMarkdown(rootDir).map((filename) => {
+    const path = join(rootDir, filename);
+    const raw = readFileSync(path);
+    const body = raw.toString('utf8');
+    const title = filename.replace(/\.md$/i, '');
+    return {
+      path: filename,
+      title,
+      body,
+      sha256: hashDocumentContent(filename, title, body),
+      source: undefined,
+      category: undefined,
+    };
+  });
+  void separator;
+}
+
+function quarantineFilename(path: string): string {
+  return path.replace(/[\\/]/g, '__').replace(/[^a-zA-Z0-9\u4e00-\u9fff._-]/g, '_');
+}
+
