@@ -185,3 +185,9 @@ export function runContentReview(argv: string[] = [], options: ContentReviewCliO
     return { code: 1, error };
   }
 }
+
+export { escapeTableCell };
+
+if (process.argv[1] && import.meta.url === `file://${resolve(process.argv[1]).replace(/\\/g, '/')}`) {
+  process.exitCode = runContentReview(process.argv.slice(2)).code;
+}
