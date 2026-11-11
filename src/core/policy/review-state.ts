@@ -83,3 +83,45 @@ export function validateReviewState(
 }
 
 /** Load review decisions from JSON, or return an empty state when missing. */
+export function loadReviewState(
+  filePath: string | null,
+  defaultStatus: ReviewStatus = 'pending',
+  allowedStatuses: readonly ReviewStatus[] = ['pending', 'approved', 'rejected', 'needs_revision'],
+): ReviewStateFile {
+  if (!filePath) {
+    return createEmptyReviewState();
+  }
+  let raw: string;
+  try {
+    raw = readFileSync(filePath, 'utf8');
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
+      return createEmptyReviewState();
+    }
+    throw new ReviewStateError(`Cannot read review state at ${filePath}: ${(cause as Error).message}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (cause) {
+    throw new ReviewStateError(`Invalid JSON in review state ${filePath}: ${(cause as Error).message}`);
+  }
+  return validateReviewState(parsed, defaultStatus, allowedStatuses);
+}
+
+/** Resolve review status for a document; stale decisions fail closed to pending. */
+export function resolveReviewStatus(
+  key: string,
+  contentHash: string,
+  state: ReviewStateFile,
+  defaultStatus: ReviewStatus,
+): { status: ReviewStatus; stale: boolean; decision: ReviewDecision | null } {
+  const decision = state.decisions[key] ?? null;
+  if (!decision) {
+    return { status: defaultStatus, stale: false, decision: null };
+  }
+  if (decision.contentHash !== contentHash) {
+    return { status: defaultStatus, stale: true, decision };
+  }
+  return { status: decision.status, stale: false, decision };
+}
