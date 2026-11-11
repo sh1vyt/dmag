@@ -28,3 +28,16 @@ export class ReviewStateError extends Error {
     this.name = 'ReviewStateError';
   }
 }
+
+export const DEFAULT_REVIEW_STATUSES: ReadonlySet<string> = new Set([
+  'pending',
+  'approved',
+  'rejected',
+  'needs_revision',
+]);
+
+export function createEmptyReviewState(): ReviewStateFile {
+  return { version: 1, decisions: {} };
+}
+
+/** Validate an untrusted review-state object; rejects unknown statuses and fields. */
