@@ -125,3 +125,28 @@ export function resolveReviewStatus(
   }
   return { status: decision.status, stale: false, decision };
 }
+
+/** Immutably record a review decision keyed by canonical document path. */
+export function setReviewDecision(
+  state: ReviewStateFile,
+  key: string,
+  decision: ReviewDecision,
+): ReviewStateFile {
+  if (typeof key !== 'string' || key.length === 0 || key.includes('..') || key.includes('\\')) {
+    throw new ReviewStateError(`Invalid review state key: ${key}`);
+  }
+  if (!DEFAULT_REVIEW_STATUSES.has(decision.status)) {
+    throw new ReviewStateError(`Unknown review status: ${String(decision.status)}`);
+  }
+  if (!/^[0-9a-f]{64}$/.test(decision.contentHash)) {
+    throw new ReviewStateError('Decision requires a sha256 contentHash');
+  }
+  return {
+    version: 1,
+    decisions: { ...state.decisions, [key]: { ...decision } },
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
