@@ -78,3 +78,46 @@ function excerptAround(text: string, offset: number, length: number): string {
   const end = Math.min(text.length, offset + length + 12);
   return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
 }
+
+/** Match a single rule against a document, returning at most `maxHitsPerRule` hits. */
+export function matchRule(
+  rule: PolicyRule,
+  document: PolicyDocumentInput,
+  options: MatchOptions = {},
+): PolicyHit[] {
+  const caseSensitive = options.caseSensitive ?? false;
+  const normalizeNfkc = options.normalizeNfkc ?? true;
+  const stripVariationSelectors = options.stripVariationSelectors ?? true;
+  const fields = options.fields ?? ['title', 'body'];
+  const maxHits = options.maxHitsPerRule ?? 5;
+  const hits: PolicyHit[] = [];
+
+  for (const field of fields) {
+    const raw = document[field];
+    if (typeof raw !== 'string' || raw.length === 0) {
+      continue;
+    }
+    const text = normalizeForPolicy(raw, { normalizeNfkc, stripVariationSelectors });
+    for (const keyword of rule.keywords) {
+      if (hits.length >= maxHits) {
+        return hits;
+      }
+      const pattern = compileKeywordPattern(keyword, caseSensitive);
+      const match = pattern.exec(text);
+      if (match) {
+        hits.push({
+          ruleId: rule.id,
+          ruleLabel: rule.label,
+          category: rule.category,
+          severity: rule.severity,
+          action: rule.action,
+          keyword,
+          field,
+          offset: match.index,
+          excerpt: excerptAround(text, match.index, match[0].length),
+        });
+      }
+    }
+  }
+  return hits;
+}
