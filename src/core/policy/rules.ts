@@ -121,3 +121,25 @@ export function matchRule(
   }
   return hits;
 }
+
+/** Highest severity among hits; 'clean' when there are no hits. */
+export function riskLevelOf(hits: readonly PolicyHit[]): 'blocked' | 'elevated' | 'clean' {
+  if (hits.length === 0) {
+    return 'clean';
+  }
+  const maxRank = hits.reduce((max, hit) => Math.max(max, SEVERITY_RANK[hit.severity]), 0);
+  return maxRank >= 3 ? 'blocked' : 'elevated';
+}
+
+/** Required action among hits: quarantine beats review, which beats allow. */
+export function requiredActionOf(hits: readonly PolicyHit[]): PolicyAction {
+  if (hits.some((hit) => hit.action === 'quarantine')) {
+    return 'quarantine';
+  }
+  if (hits.some((hit) => hit.action === 'review')) {
+    return 'review';
+  }
+  return 'allow';
+}
+
+/** Evaluate every configured rule against a document. */
