@@ -1,0 +1,65 @@
+/**
+ * Content policy evaluation, human review gating and publish-index isolation.
+ *
+ * The publish index only contains documents that are both risk-free (or
+ * explicitly reviewed) AND carry an approved, non-stale human review status.
+ */
+
+import { createHash } from 'node:crypto';
+import { loadPolicyConfig, validatePolicyConfig, type ContentPolicyConfig, type ReviewStatus } from './config.ts';
+import { evaluateHits, filterActionableHits, requiredActionOf, riskLevelOf, type PolicyHit } from './rules.ts';
+import { loadReviewState, resolveReviewStatus, type ReviewDecision, type ReviewStateFile } from './review-state.ts';
+import { parseContentFilename, tryParseContentFilename } from '../parse-filename.ts';
+
+export * from './config.ts';
+export * from './rules.ts';
+export * from './review-state.ts';
+
+export interface PolicyInputDocument {
+  /** POSIX-style path relative to the content root. */
+  path: string;
+  title: string;
+  body: string;
+  sha256?: string;
+  source?: string;
+  category?: string;
+}
+
+export interface PolicyEvaluatedDocument {
+  path: string;
+  title: string;
+  source: string;
+  category: string;
+  sha256: string;
+  riskLevel: 'blocked' | 'elevated' | 'clean';
+  requiredAction: 'quarantine' | 'review' | 'allow';
+  hits: PolicyHit[];
+  ruleIds: string[];
+  categories: string[];
+  reviewStatus: ReviewStatus;
+  reviewStale: boolean;
+  decision: ReviewDecision | null;
+  /** True when the document must NOT appear in the publish index. */
+  quarantined: boolean;
+  /** True when the document is eligible for the publish index. */
+  publishable: boolean;
+  reason: string;
+}
+
+export interface PolicyReport {
+  version: number;
+  generatedAt: string;
+  configPath: string;
+  totals: {
+    scanned: number;
+    publishable: number;
+    quarantined: number;
+    needsReview: number;
+    blockedByRisk: number;
+    hits: number;
+  };
+  ruleCounts: Record<string, number>;
+  hitsByRule: Array<{ ruleId: string; label: string; severity: string; count: number }>;
+  documents: PolicyEvaluatedDocument[];
+}
+
