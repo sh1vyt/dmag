@@ -191,3 +191,77 @@ function inferPolicyCategory(title: string, config: ContentPolicyConfig): string
 }
 
 /** Evaluate a collection of documents and aggregate risk statistics. */
+export function evaluatePolicy(
+  documents: readonly PolicyInputDocument[],
+  options: EvaluateOptions = {},
+): PolicyReport {
+  const config = options.config
+    ? validatePolicyConfig(options.config)
+    : loadPolicyConfig(options.configPath ?? 'config/content-policy.json');
+  const reviewState = options.reviewState
+    ?? loadReviewState(options.reviewStatePath ?? null, config.approval.defaultStatus, config.approval.statuses);
+  const generatedAt = options.generatedAt ?? new Date().toISOString().slice(0, 10);
+  const separator = options.separator ?? '--';
+
+  const evaluated = documents.map((doc) => evaluateDocument(doc, config, reviewState, separator));
+  const ruleCounts: Record<string, number> = {};
+  for (const rule of config.rules) {
+    ruleCounts[rule.id] = 0;
+  }
+  let hits = 0;
+  for (const doc of evaluated) {
+    for (const id of doc.ruleIds) {
+      ruleCounts[id] = (ruleCounts[id] ?? 0) + 1;
+    }
+    hits += doc.hits.length;
+  }
+
+  return {
+    version: 1,
+    generatedAt,
+    configPath: options.configPath ?? 'config/content-policy.json',
+    totals: {
+      scanned: evaluated.length,
+      publishable: evaluated.filter((d) => d.publishable).length,
+      quarantined: evaluated.filter((d) => d.quarantined).length,
+      needsReview: evaluated.filter((d) => d.reviewStatus === config.approval.defaultStatus || d.reviewStale).length,
+      blockedByRisk: evaluated.filter((d) => d.riskLevel === 'blocked').length,
+      hits,
+    },
+    ruleCounts,
+    hitsByRule: config.rules.map((rule) => ({
+      ruleId: rule.id,
+      label: rule.label,
+      severity: rule.severity,
+      count: ruleCounts[rule.id] ?? 0,
+    })).sort((a, b) => b.count - a.count || a.ruleId.localeCompare(b.ruleId)),
+    documents: evaluated,
+  };
+}
+
+/** Build the publish index from already-evaluated documents. */
+export function buildPublishIndex(
+  report: PolicyReport,
+  generatedAt: string = report.generatedAt,
+): PublishIndex {
+  const documents = report.documents
+    .filter((doc) => doc.publishable && !doc.quarantined)
+    .map((doc) => ({
+      path: doc.path,
+      title: doc.title,
+      source: doc.source,
+      category: doc.category,
+      sha256: doc.sha256,
+      reviewStatus: doc.reviewStatus,
+      reviewedBy: doc.decision?.reviewer ?? 'unknown',
+      reviewedAt: doc.decision?.decidedAt ?? '',
+    }));
+  return {
+    version: 1,
+    generatedAt,
+    count: documents.length,
+    documents,
+  };
+}
+
+/** Escape pipe characters so values remain valid inside Markdown tables. */
