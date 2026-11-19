@@ -107,3 +107,87 @@ function deriveMetadata(doc: PolicyInputDocument, separator: string): { title: s
 }
 
 /** Evaluate a single document against policy rules and the review state. */
+export function evaluateDocument(
+  doc: PolicyInputDocument,
+  config: ContentPolicyConfig,
+  reviewState: ReviewStateFile,
+  separator = '--',
+): PolicyEvaluatedDocument {
+  const normalizedPath = doc.path.replace(/\\/g, '/').replace(/^\.\//, '');
+  const { title, source } = deriveMetadata({ ...doc, path: normalizedPath }, separator);
+  const body = typeof doc.body === 'string' ? doc.body : '';
+  const sha256 = doc.sha256 && /^[0-9a-f]{64}$/.test(doc.sha256)
+    ? doc.sha256
+    : hashDocumentContent(normalizedPath, title, body);
+
+  const allHits = evaluateHits({ path: normalizedPath, title, body }, config);
+  const hits = filterActionableHits(allHits, config);
+  const riskLevel = riskLevelOf(hits);
+  const requiredAction = requiredActionOf(hits);
+  const decisionState = resolveReviewStatus(
+    reviewKeyOf(normalizedPath),
+    sha256,
+    reviewState,
+    config.approval.defaultStatus,
+  );
+  const reviewStatus = decisionState.status;
+
+  const publishableStatuses = new Set(config.approval.publishableStatuses);
+  const isApproved = reviewStatus !== config.approval.defaultStatus
+    && publishableStatuses.has(reviewStatus);
+  // High-risk matches can never be published on automation alone; explicit
+  // human approval is required to override quarantined/elevated findings.
+  const riskCleared = riskLevel === 'clean' || isApproved;
+  const publishable = riskCleared && isApproved && !decisionState.stale;
+
+  let quarantined: boolean;
+  let reason: string;
+  if (decisionState.stale) {
+    quarantined = true;
+    reason = 'review decision is stale (content hash changed); re-review required';
+  } else if (riskLevel === 'blocked' && !isApproved) {
+    quarantined = config.approval.quarantineOnRisk || requiredAction === 'quarantine';
+    reason = `blocked by high-risk policy rules (${hits.length} hit(s)); human review required`;
+  } else if (riskLevel === 'elevated' && !isApproved) {
+    quarantined = config.approval.quarantineOnRisk;
+    reason = 'elevated policy risk; human review required';
+  } else if (!isApproved) {
+    quarantined = config.approval.quarantineOnRisk;
+    reason = `no human approval (status: ${reviewStatus})`;
+  } else if (riskLevel !== 'clean') {
+    quarantined = false;
+    reason = `explicitly approved by ${decisionState.decision?.reviewer ?? 'reviewer'} despite policy hits`;
+  } else {
+    quarantined = false;
+    reason = `approved by ${decisionState.decision?.reviewer ?? 'reviewer'}`;
+  }
+
+  const ruleIds = [...new Set(hits.map((hit) => hit.ruleId))].sort();
+  const categories = [...new Set(hits.map((hit) => hit.category))].sort();
+
+  return {
+    path: normalizedPath,
+    title,
+    source,
+    category: doc.category ?? inferPolicyCategory(title, config),
+    sha256,
+    riskLevel,
+    requiredAction,
+    hits,
+    ruleIds,
+    categories,
+    reviewStatus,
+    reviewStale: decisionState.stale,
+    decision: decisionState.decision,
+    quarantined,
+    publishable,
+    reason,
+  };
+}
+
+function inferPolicyCategory(title: string, config: ContentPolicyConfig): string {
+  const topHit = evaluateHits({ path: '', title, body: '' }, config)[0];
+  return topHit?.category ?? 'uncategorized';
+}
+
+/** Evaluate a collection of documents and aggregate risk statistics. */
