@@ -265,3 +265,71 @@ export function buildPublishIndex(
 }
 
 /** Escape pipe characters so values remain valid inside Markdown tables. */
+export function escapeTableCell(value: string): string {
+  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').replace(/`/g, '\\`');
+}
+
+/** Render the human-readable risk-hit and quarantine report. */
+export function renderPolicyReportMarkdown(report: PolicyReport): string {
+  const lines: string[] = [
+    '# Content Review & Risk Hit Report',
+    '',
+    `Generated: ${report.generatedAt}`,
+    `Policy config: \`${report.configPath}\``,
+    '',
+    '## Summary',
+    '',
+    `- Scanned: ${report.totals.scanned}`,
+    `- Publishable (approved): ${report.totals.publishable}`,
+    `- Quarantined / isolated: ${report.totals.quarantined}`,
+    `- Needs human review: ${report.totals.needsReview}`,
+    `- Blocked by high-risk rules: ${report.totals.blockedByRisk}`,
+    `- Total keyword hits: ${report.totals.hits}`,
+    '',
+    '## Hits by Rule',
+    '',
+    '| Rule ID | Label | Severity | Documents |',
+    '| --- | --- | --- | ---: |',
+  ];
+  for (const row of report.hitsByRule) {
+    lines.push(`| ${escapeTableCell(row.ruleId)} | ${escapeTableCell(row.label)} | ${row.severity} | ${row.count} |`);
+  }
+
+  lines.push(
+    '',
+    '## Document Decisions',
+    '',
+    '| Path | Risk | Status | Quarantined | Publishable | Rules | Reason |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+  );
+  for (const doc of report.documents) {
+    lines.push(
+      `| ${escapeTableCell(doc.path)} | ${doc.riskLevel} | ${doc.reviewStatus}${doc.reviewStale ? ' (stale)' : ''} | ${doc.quarantined ? 'yes' : 'no'} | ${doc.publishable ? 'yes' : 'no'} | ${escapeTableCell(doc.ruleIds.join(', ') || '-')} | ${escapeTableCell(doc.reason)} |`,
+    );
+  }
+
+  const quarantined = report.documents.filter((d) => d.quarantined);
+  lines.push('', '## Quarantined Details', '');
+  if (quarantined.length === 0) {
+    lines.push('No documents quarantined.');
+  } else {
+    for (const doc of quarantined) {
+      lines.push(`### ${escapeTableCell(doc.path)}`, '');
+      lines.push(`- SHA-256: \`${doc.sha256}\``, `- Review status: ${doc.reviewStatus}`, `- Reason: ${doc.reason}`, '');
+      if (doc.hits.length > 0) {
+        lines.push('| Rule | Keyword | Field | Excerpt |', '| --- | --- | --- | --- |');
+        for (const hit of doc.hits.slice(0, 10)) {
+          lines.push(
+            `| ${escapeTableCell(hit.ruleId)} | ${escapeTableCell(hit.keyword)} | ${hit.field} | ${escapeTableCell(hit.excerpt)} |`,
+          );
+        }
+        lines.push('');
+      }
+    }
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+/** Convenience loader for a policy config file. */
+export { loadPolicyConfig, parseContentFilename };
