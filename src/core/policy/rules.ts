@@ -143,3 +143,53 @@ export function requiredActionOf(hits: readonly PolicyHit[]): PolicyAction {
 }
 
 /** Evaluate every configured rule against a document. */
+export function evaluateHits(
+  document: PolicyDocumentInput,
+  config: ContentPolicyConfig,
+  options: MatchOptions = {},
+): PolicyHit[] {
+  const matchOptions: MatchOptions = {
+    caseSensitive: config.matching.caseSensitive,
+    normalizeNfkc: config.matching.normalizeNfkc,
+    stripVariationSelectors: config.matching.stripVariationSelectors,
+    fields: config.matching.fields,
+    ...options,
+  };
+  const hits: PolicyHit[] = [];
+  const seen = new Set<string>();
+  for (const rule of config.rules) {
+    for (const hit of matchRule(rule, document, matchOptions)) {
+      const key = `${hit.ruleId}:${hit.field}:${hit.keyword}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        hits.push(hit);
+      }
+    }
+  }
+  hits.sort((a, b) =>
+    SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity]
+    || a.ruleId.localeCompare(b.ruleId)
+    || a.field.localeCompare(b.field)
+    || a.offset - b.offset,
+  );
+  return hits;
+}
+
+/**
+ * Whether an explicit exemption pattern applies to a hit.
+ * Critical findings are never exempted so illegal-lottery引流 cannot be silenced.
+ */
+export function isExempt(hit: PolicyHit, config: ContentPolicyConfig): boolean {
+  if (!config.exemptions.enabled || hit.severity === 'critical') {
+    return false;
+  }
+  return config.exemptions.patterns.some((pattern) => new RegExp(pattern, 'i').test(hit.excerpt));
+}
+
+/** Return only actionable hits after applying configured exemptions. */
+export function filterActionableHits(
+  hits: readonly PolicyHit[],
+  config: ContentPolicyConfig,
+): PolicyHit[] {
+  return hits.filter((hit) => !isExempt(hit, config));
+}
