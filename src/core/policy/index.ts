@@ -63,3 +63,47 @@ export interface PolicyReport {
   documents: PolicyEvaluatedDocument[];
 }
 
+export interface PublishIndex {
+  version: number;
+  generatedAt: string;
+  count: number;
+  documents: Array<{
+    path: string;
+    title: string;
+    source: string;
+    category: string;
+    sha256: string;
+    reviewStatus: ReviewStatus;
+    reviewedBy: string;
+    reviewedAt: string;
+  }>;
+}
+
+export interface EvaluateOptions {
+  config?: ContentPolicyConfig;
+  configPath?: string;
+  reviewState?: ReviewStateFile;
+  reviewStatePath?: string | null;
+  generatedAt?: string;
+  separator?: string;
+}
+
+export function hashDocumentContent(path: string, title: string, body: string): string {
+  return createHash('sha256').update(`${path}\0${title}\0${body}`).digest('hex');
+}
+
+/** Canonical review-state key for a document path. */
+export function reviewKeyOf(path: string): string {
+  return path.replace(/\\/g, '/').replace(/^\.\//, '');
+}
+
+/** Derive a clean title and source from a legacy filename when not supplied. */
+function deriveMetadata(doc: PolicyInputDocument, separator: string): { title: string; source: string } {
+  const parsed = tryParseContentFilename(doc.path.split('/').pop() ?? doc.path, separator);
+  if (parsed) {
+    return { title: doc.title || parsed.title, source: doc.source ?? parsed.source };
+  }
+  return { title: doc.title || doc.path.replace(/\.md$/i, ''), source: doc.source ?? 'unknown' };
+}
+
+/** Evaluate a single document against policy rules and the review state. */
