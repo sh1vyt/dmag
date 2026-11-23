@@ -28,3 +28,39 @@ export interface IndexLink {
   resolved: boolean;
 }
 
+export type LinkIssueCode =
+  | 'LINK_EMPTY_TARGET'
+  | 'LINK_TARGET_MISSING'
+  | 'LINK_ANCHOR_MISSING'
+  | 'LINK_SELF_REFERENCE'
+  | 'LINK_UNSAFE_SCHEME'
+  | 'LINK_EXTERNAL_UNLISTED';
+
+export interface LinkIssue {
+  code: LinkIssueCode;
+  severity: 'error' | 'warning';
+  path: string;
+  line: number;
+  raw: string;
+  target: string | null;
+  message: string;
+}
+
+export interface CrossLinkEdge {
+  from: string;
+  to: string;
+  raw: string;
+  line: number;
+}
+
+export interface LinkCheckResult {
+  totalLinks: number;
+  internalLinks: number;
+  externalLinks: number;
+  anchorLinks: number;
+  brokenLinks: number;
+  unresolvedInternal: number;
+  externalDomains: Record<string, number>;
+  crossLinks: CrossLinkEdge[];
+  issues: LinkIssue[];
+}
