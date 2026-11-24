@@ -64,3 +64,32 @@ export interface LinkCheckResult {
   crossLinks: CrossLinkEdge[];
   issues: LinkIssue[];
 }
+
+export interface IndexDocumentEntry {
+  id: string;
+  path: string;
+  slug: string;
+  title: string;
+  source: string;
+  category: string;
+  year: string | null;
+  tags: string[];
+  sha256: string;
+  bytes: number;
+  bodyChars: number;
+  wordCount: number;
+  headings: string[];
+  links: IndexLink[];
+  /** Lowercase normalized searchable text (title, source, category, tags, body excerpt). */
+  searchText: string;
+}
+
+export interface CategoryAggregate {
+  category: string;
+  count: number;
+  totalBytes: number;
+  totalTags: number;
+  uniqueTags: number;
+  documents: string[];
+}
+
