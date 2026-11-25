@@ -93,3 +93,34 @@ export interface CategoryAggregate {
   documents: string[];
 }
 
+export interface TagAggregate {
+  tag: string;
+  count: number;
+  categories: Record<string, number>;
+  documents: string[];
+}
+
+export interface ContentIndex {
+  version: number;
+  /** Hash of the deterministic payload; independent of generatedAt and filesystem metadata. */
+  contentHash: string;
+  generatedAt: string;
+  totals: {
+    documents: number;
+    categories: number;
+    tags: number;
+    tagOccurrences: number;
+    links: number;
+    brokenLinks: number;
+    totalBytes: number;
+  };
+  categories: CategoryAggregate[];
+  tags: TagAggregate[];
+  documents: IndexDocumentEntry[];
+  linkCheck: LinkCheckResult;
+}
+
+export interface TagRule {
+  tag: string;
+  keywords: string[];
+}
