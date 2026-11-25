@@ -54,3 +54,77 @@ interface Snapshot {
   files: Map<string, Buffer>;
 }
 
+function listRecursive(dir: string, rel = ''): { files: string[]; dirs: string[] } {
+  const files: string[] = [];
+  const dirs: string[] = [];
+  if (!existsSync(dir)) {
+    return { files, dirs };
+  }
+  for (const name of readdirSync(dir).sort()) {
+    const full = join(dir, name);
+    const childRel = rel ? `${rel}/${name}` : name;
+    const stat = statSync(full);
+    if (stat.isDirectory()) {
+      dirs.push(childRel);
+      const nested = listRecursive(full, childRel);
+      files.push(...nested.files);
+      dirs.push(...nested.dirs);
+    } else if (stat.isFile()) {
+      files.push(childRel);
+    }
+  }
+  return { files, dirs };
+}
+
+function snapshotOutput(dir: string): Snapshot {
+  const { files } = listRecursive(dir);
+  const contents = new Map<string, Buffer>();
+  for (const rel of files) {
+    contents.set(rel, readFileSync(join(dir, rel)));
+  }
+  return { dir, files: contents };
+}
+
+function targetContents(result: {
+  index: ContentIndex;
+  artifacts: RenderedArtifact[];
+  documents: IndexSourceDocument[];
+  copyDocuments: boolean;
+}): Map<string, Buffer> {
+  const targets = new Map<string, Buffer>();
+  for (const artifact of result.artifacts) {
+    targets.set(artifact.path, Buffer.from(artifact.content, 'utf8'));
+  }
+  const manifest = stableJson({
+    version: 1,
+    contentHash: result.index.contentHash,
+    documentCount: result.index.totals.documents,
+    artifactNames: [...result.artifacts.map((a) => a.path), 'build-manifest.json'].sort(),
+    documents: result.index.documents.map((doc) => ({ path: doc.path, sha256: doc.sha256 })),
+  });
+  targets.set('build-manifest.json', Buffer.from(manifest, 'utf8'));
+  if (result.copyDocuments) {
+    for (const doc of result.documents) {
+      targets.set(`documents/${doc.path}`, Buffer.from(doc.body, 'utf8'));
+    }
+  }
+  return targets;
+}
+
+function computeDiff(current: Snapshot, targets: Map<string, Buffer>, protectedPaths: Set<string>): {
+  changed: boolean;
+  writes: Array<[string, Buffer]>;
+  removals: string[];
+} {
+  const writes: Array<[string, Buffer]> = [];
+  for (const [rel, content] of [...targets.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const existing = current.files.get(rel);
+    if (!existing || !existing.equals(content)) {
+      writes.push([rel, content]);
+    }
+  }
+  const removals = [...current.files.keys()]
+    .filter((rel) => !targets.has(rel) && !protectedPaths.has(rel))
+    .sort();
+  return { changed: writes.length > 0 || removals.length > 0, writes, removals };
+}
