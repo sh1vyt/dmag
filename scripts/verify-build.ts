@@ -120,3 +120,14 @@ export function verifyBuild(options: VerifyBuildOptions = {}): VerifyBuildResult
   }
   return result;
 }
+
+if (process.argv[1] && import.meta.url === `file://${resolve(process.argv[1]).replace(/\\/g, '/')}`) {
+  const args = process.argv.slice(2);
+  process.exitCode = verifyBuild({
+    rootDir: args.find((a) => a.startsWith('--root='))?.slice('--root='.length),
+    outputDir: args.find((a) => a.startsWith('--out='))?.slice('--out='.length),
+    strictLinks: args.includes('--strict-links'),
+    json: args.includes('--json'),
+    quiet: args.includes('--quiet'),
+  }).code;
+}
