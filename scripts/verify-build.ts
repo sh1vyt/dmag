@@ -24,3 +24,11 @@ export interface VerifyBuildResult {
   artifacts?: string[];
 }
 
+const REQUIRED_ARTIFACTS = [
+  'content-index.json',
+  'searchable-manifest.json',
+  'content-index.md',
+  'search-catalog.tsv',
+  'build-manifest.json',
+];
+
