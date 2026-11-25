@@ -124,3 +124,35 @@ export interface TagRule {
   tag: string;
   keywords: string[];
 }
+
+export interface IndexLinkPolicy {
+  /** When non-empty, external hosts outside this list produce a warning. */
+  allowExternalDomains: string[];
+  checkAnchors: boolean;
+  treatSelfLinkAsIssue: boolean;
+  unsafeSchemes: string[];
+  maxBodyChars: number;
+}
+
+export interface IndexOptions {
+  generatedAt?: string;
+  tagRules?: readonly TagRule[];
+  maxTagsPerDocument?: number;
+  categories?: readonly string[];
+  linkPolicy?: Partial<IndexLinkPolicy>;
+  separator?: string;
+  searchExcerptChars?: number;
+}
+
+export interface RenderedArtifact {
+  /** POSIX-style path relative to the output directory. */
+  path: string;
+  content: string;
+}
+
+export class IndexError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'IndexError';
+  }
+}
