@@ -128,3 +128,50 @@ function computeDiff(current: Snapshot, targets: Map<string, Buffer>, protectedP
     .sort();
   return { changed: writes.length > 0 || removals.length > 0, writes, removals };
 }
+
+function restoreSnapshot(snapshot: Snapshot): void {
+  const dir = snapshot.dir;
+  const current = listRecursive(dir);
+  for (const rel of current.files) {
+    if (!snapshot.files.has(rel)) {
+      rmSync(join(dir, rel), { force: true });
+    }
+  }
+  for (const rel of [...current.dirs].sort((a, b) => b.length - a.length)) {
+    rmSync(join(dir, rel), { recursive: true, force: true });
+  }
+  for (const [rel, content] of snapshot.files) {
+    const full = join(dir, rel);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
+  }
+}
+
+function writeTargets(dir: string, writes: Array<[string, Buffer]>, removals: string[]): void {
+  for (const rel of removals) {
+    rmSync(join(dir, rel), { force: true });
+  }
+  for (const [rel, content] of writes) {
+    const full = join(dir, rel);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
+  }
+}
+
+function readSourceDocuments(rootDir: string): IndexSourceDocument[] {
+  const root = resolve(rootDir);
+  return listRootMarkdown(root).map((filename) => {
+    const full = join(root, filename);
+    const bytes = readFileSync(full);
+    const body = bytes.toString('utf8');
+    return {
+      path: filename,
+      title: '',
+      body,
+      sha256: sha256Buffer(bytes),
+      bytes: bytes.length,
+    };
+  });
+}
+
+/** Perform a deterministic build into a staging directory and swap it in atomically. */
