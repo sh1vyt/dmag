@@ -136,3 +136,28 @@ export function buildContentIndex(
     contentHash: hashIndexContent('dmag-content-index-v1', payloadOf(unsigned)),
   };
 }
+
+/** Verify that a stored index matches a freshly built one for the same inputs. */
+export function verifyIndexIntegrity(
+  index: ContentIndex,
+  documents: readonly IndexSourceDocument[],
+  options: IndexOptions = {},
+): { ok: boolean; expectedHash: string; actualHash: string; errors: string[] } {
+  const fresh = buildContentIndex(documents, options);
+  const errors: string[] = [];
+  if (index.contentHash !== fresh.contentHash) {
+    errors.push(`contentHash mismatch: stored=${index.contentHash} expected=${fresh.contentHash}`);
+  }
+  if (index.version !== fresh.version) {
+    errors.push(`version mismatch: stored=${index.version} expected=${fresh.version}`);
+  }
+  if (index.totals.documents !== fresh.totals.documents) {
+    errors.push(`document count mismatch: stored=${index.totals.documents} expected=${fresh.totals.documents}`);
+  }
+  return {
+    ok: errors.length === 0,
+    expectedHash: fresh.contentHash,
+    actualHash: index.contentHash,
+    errors,
+  };
+}
