@@ -175,3 +175,141 @@ function readSourceDocuments(rootDir: string): IndexSourceDocument[] {
 }
 
 /** Perform a deterministic build into a staging directory and swap it in atomically. */
+export function runBuild(options: BuildOptions): BuildResult {
+  const rootDir = resolve(options.rootDir);
+  const outputDir = resolve(options.outputDir);
+  const idempotent = options.idempotent ?? true;
+  const copyDocuments = options.copyDocuments ?? true;
+  const cleanOutput = options.cleanOutput ?? true;
+  const protectedPaths = new Set(
+    (options.keepPaths ?? []).map((p) => p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/$/, '')),
+  );
+
+  try {
+    if (outputDir === rootDir || outputDir === dirname(rootDir) || rootDir.startsWith(outputDir + '/')) {
+      throw new BuildError(`Output directory must not contain or equal the content root: ${outputDir}`);
+    }
+    const sources = readSourceDocuments(rootDir);
+    const index = buildContentIndex(sources, {
+      ...options.indexOptions,
+      generatedAt: options.indexOptions?.generatedAt ?? options.generatedAt ?? '1970-01-01',
+    });
+    if (options.strictLinks && index.linkCheck.brokenLinks > 0) {
+      throw new BuildError(`Build rejected: ${index.linkCheck.brokenLinks} broken link(s) in index`);
+    }
+
+    const artifacts = renderIndexArtifacts(index);
+    const targets = targetContents({ index, artifacts, documents: sources, copyDocuments });
+    if (!cleanOutput) {
+      for (const rel of snapshotOutput(outputDir).files.keys()) {
+        if (!targets.has(rel) && ARTIFACT_NAMES.has(rel.split('/')[0]) === false) {
+          protectedPaths.add(rel);
+        }
+      }
+    }
+
+    const before = snapshotOutput(outputDir);
+    const diff = computeDiff(before, targets, protectedPaths);
+    if (!diff.changed && idempotent) {
+      const cleanup = { removedFiles: [] as string[], removedDirs: [] as string[] };
+      return {
+        code: 0,
+        changed: false,
+        rolledBack: false,
+        index,
+        outputDir,
+        artifacts: [...targets.keys()].sort(),
+        cleanup,
+      };
+    }
+
+    const parent = dirname(outputDir);
+    mkdirSync(parent, { recursive: true });
+    const staging = join(parent, `.${outputDir.split(/[\\/]/).pop()}-staging-${process.pid}-${Date.now()}`);
+    const backup = join(parent, `.${outputDir.split(/[\\/]/).pop()}-backup-${process.pid}-${Date.now()}`);
+    let createdBackup = false;
+    let swapped = false;
+
+    try {
+      rmSync(staging, { recursive: true, force: true });
+      mkdirSync(staging, { recursive: true });
+      // Seed staging with protected files so unrelated content is preserved.
+      for (const [rel, content] of before.files) {
+        if (protectedPaths.has(rel)) {
+          const full = join(staging, rel);
+          mkdirSync(dirname(full), { recursive: true });
+          writeFileSync(full, content);
+        }
+      }
+      writeTargets(staging, diff.writes, []);
+
+      if (existsSync(outputDir)) {
+        renameSync(outputDir, backup);
+        createdBackup = true;
+      }
+      renameSync(staging, outputDir);
+      swapped = true;
+
+      const after = snapshotOutput(outputDir);
+      const expected = new Map([...before.files].filter(([rel]) => protectedPaths.has(rel)));
+      for (const [rel, content] of targets) {
+        expected.set(rel, content);
+      }
+      for (const [rel, content] of expected) {
+        const actual = after.files.get(rel);
+        if (!actual || !actual.equals(content)) {
+          throw new BuildError(`Post-swap verification failed for ${rel}`);
+        }
+      }
+      for (const rel of after.files.keys()) {
+        if (!expected.has(rel)) {
+          throw new BuildError(`Unexpected file in output after swap: ${rel}`);
+        }
+      }
+
+      const removedFiles = [...before.files.keys()].filter((rel) => !after.files.has(rel)).sort();
+      const removedDirs = listRecursive(outputDir).dirs.length === 0 ? [] : [];
+      void relative;
+      void copyFileSync;
+      void removedDirs;
+      if (createdBackup) {
+        rmSync(backup, { recursive: true, force: true });
+      }
+      return {
+        code: 0,
+        changed: true,
+        rolledBack: false,
+        index,
+        outputDir,
+        artifacts: [...targets.keys()].sort(),
+        cleanup: { removedFiles, removedDirs },
+      };
+    } catch (cause) {
+      rmSync(staging, { recursive: true, force: true });
+      if (createdBackup) {
+        if (swapped) {
+          rmSync(outputDir, { recursive: true, force: true });
+        }
+        renameSync(backup, outputDir);
+      } else if (swapped) {
+        restoreSnapshot(before);
+      }
+      throw cause instanceof BuildError
+        ? cause
+        : new BuildError(`Build failed and was rolled back: ${(cause as Error).message}`, { cause });
+    }
+  } catch (cause) {
+    const error = cause instanceof Error ? cause.message : String(cause);
+    process.stderr.write(`build: ${error}\n`);
+    return {
+      code: 1,
+      changed: false,
+      rolledBack: true,
+      index: buildContentIndex([], { generatedAt: '1970-01-01' }),
+      outputDir,
+      artifacts: [],
+      cleanup: { removedFiles: [], removedDirs: [] },
+      error,
+    };
+  }
+}
