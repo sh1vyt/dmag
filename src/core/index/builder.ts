@@ -40,3 +40,16 @@ export function canonicalizeSources(documents: readonly IndexSourceDocument[]): 
   }
   return normalized.sort((a, b) => compareStrings(a.path, b.path));
 }
+
+function payloadOf(index: Omit<ContentIndex, 'contentHash'>): string {
+  return JSON.stringify({
+    version: index.version,
+    totals: index.totals,
+    categories: index.categories,
+    tags: index.tags,
+    documents: index.documents,
+    linkCheck: index.linkCheck,
+  });
+}
+
+/** Build the full deterministic index from raw source documents. */
