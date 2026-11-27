@@ -55,3 +55,27 @@ export function headingAnchor(heading: string): string {
 }
 
 /** Derive category, source, title and year from a source document with overrides. */
+export function deriveDocumentMetadata(
+  doc: IndexSourceDocument,
+  categories: readonly string[],
+  separator = '--',
+): { title: string; source: string; category: string; year: string | null } {
+  if (!doc || typeof doc.path !== 'string' || doc.path.trim().length === 0) {
+    throw new IndexError('index source document requires a non-empty path');
+  }
+  const normalizedPath = doc.path.replace(/\\/g, '/').replace(/^\.\//, '');
+  const filename = normalizedPath.split('/').pop() ?? normalizedPath;
+  const parsed = tryParseContentFilename(filename, separator);
+  const fallbackTitle = filename.replace(/\.md$/i, '');
+  const title = (doc.title ?? '').trim() || parsed?.title || fallbackTitle;
+  const source = (doc.source ?? '').trim() || parsed?.source || 'unknown';
+  const inferred = inferTopic(title) as ContentTopic;
+  const category = (doc.category ?? '').trim() || inferred;
+  if (categories.length > 0 && !categories.includes(category)) {
+    throw new IndexError(`Document "${normalizedPath}" has unknown category "${category}"`);
+  }
+  const year = doc.year === undefined ? parsed?.year ?? null : doc.year;
+  return { title, source, category, year };
+}
+
+/** Deterministically select tags from configured dictionary rules. */
