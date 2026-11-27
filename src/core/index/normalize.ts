@@ -123,3 +123,23 @@ export function extractTags(
     .slice(0, maxTags)
     .map((entry) => entry.tag);
 }
+
+function countOccurrences(haystack: string, needle: string): number {
+  let count = 0;
+  let index = haystack.indexOf(needle);
+  while (index !== -1) {
+    count++;
+    index = haystack.indexOf(needle, index + needle.length);
+  }
+  return count;
+}
+
+/** Build a stable, unique slug for a sorted set of document titles. */
+export function makeDeterministicSlugs(items: ReadonlyArray<{ title: string }>): string[] {
+  const used = new Set<string>();
+  return items.map((item) => {
+    const slug = makeUniqueSlug(normalizeSlug(item.title), used);
+    used.add(slug);
+    return slug;
+  });
+}
