@@ -79,3 +79,47 @@ export function deriveDocumentMetadata(
 }
 
 /** Deterministically select tags from configured dictionary rules. */
+export function extractTags(
+  title: string,
+  body: string,
+  rules: readonly TagRule[],
+  maxTags: number,
+): string[] {
+  if (!Number.isInteger(maxTags) || maxTags < 0) {
+    throw new IndexError(`Invalid maxTagsPerDocument: ${String(maxTags)}`);
+  }
+  if (maxTags === 0 || rules.length === 0) {
+    return [];
+  }
+  const normalizedTitle = normalizeIndexText(title);
+  const normalizedBody = normalizeIndexText(body);
+  const scored = new Map<string, { weight: number; occurrences: number; tag: string }>();
+
+  for (const rule of rules) {
+    let weight = 0;
+    let occurrences = 0;
+    for (const keyword of rule.keywords) {
+      const needle = normalizeIndexText(keyword);
+      if (needle.length === 0) {
+        continue;
+      }
+      const inTitle = countOccurrences(normalizedTitle, needle);
+      const inBody = countOccurrences(normalizedBody, needle);
+      if (inTitle > 0 || inBody > 0) {
+        weight += inTitle * 4 + inBody;
+        occurrences += inTitle + inBody;
+      }
+    }
+    if (weight > 0) {
+      const existing = scored.get(rule.tag);
+      if (!existing || weight > existing.weight || (weight === existing.weight && occurrences > existing.occurrences)) {
+        scored.set(rule.tag, { weight, occurrences, tag: rule.tag });
+      }
+    }
+  }
+
+  return [...scored.values()]
+    .sort((a, b) => b.weight - a.weight || b.occurrences - a.occurrences || compareStrings(a.tag, b.tag))
+    .slice(0, maxTags)
+    .map((entry) => entry.tag);
+}
