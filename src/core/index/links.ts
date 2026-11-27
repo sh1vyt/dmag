@@ -296,3 +296,39 @@ export function checkDocumentLinks(
     issues,
   };
 }
+
+/** Build the per-document link list matching the link-check results. */
+export function buildDocumentLinks(
+  doc: IndexSourceDocument,
+  docSet: ReadonlySet<string>,
+  policy: Partial<IndexLinkPolicy> = {},
+): IndexLink[] {
+  const effective: IndexLinkPolicy = { ...DEFAULT_LINK_POLICY, ...policy };
+  const path = doc.path.replace(/\\/g, '/').replace(/^\.\//, '');
+  const body = (doc.body ?? '').slice(0, effective.maxBodyChars);
+  const links: IndexLink[] = [];
+  for (const rawLink of extractRawLinks(body)) {
+    const rawOriginal = rawLink.raw.trim();
+    const kind = classifyTarget(rawOriginal, effective);
+    if (kind === 'anchor') {
+      links.push({ raw: rawOriginal, kind, target: rawOriginal, line: rawLink.line, syntax: rawLink.syntax, resolved: true });
+      continue;
+    }
+    if (kind === 'external' || kind === 'other') {
+      links.push({ raw: rawOriginal, kind, target: externalHost(rawOriginal), line: rawLink.line, syntax: rawLink.syntax, resolved: kind === 'external' });
+      continue;
+    }
+    const [pathPart] = rawOriginal.split(/(?=[?#])/, 1);
+    let resolved = resolveInternalTarget(path, pathPart);
+    if (!docSet.has(resolved) && !resolved.toLowerCase().endsWith('.md')) {
+      const withExtension = `${resolved}.md`;
+      if (docSet.has(withExtension)) {
+        resolved = withExtension;
+      }
+    }
+    links.push({ raw: rawOriginal, kind, target: resolved, line: rawLink.line, syntax: rawLink.syntax, resolved: docSet.has(resolved) });
+  }
+  return links.sort((a, b) => a.line - b.line || compareStrings(a.raw, b.raw) || compareStrings(a.kind, b.kind));
+}
+
+export { dirname };
