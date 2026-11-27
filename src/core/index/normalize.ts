@@ -28,3 +28,30 @@ export function hashIndexContent(path: string, title: string, body: string): str
     .update(`${path}\0${title}\0${body}`)
     .digest('hex');
 }
+
+export function sha256Hex(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+/** Split a document body into line/heading metadata using normalized line endings. */
+export function extractHeadings(body: string): string[] {
+  const lines = body.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  const headings: string[] = [];
+  for (const line of lines) {
+    const match = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    if (match) {
+      const heading = match[1].trim();
+      if (heading.length > 0) {
+        headings.push(heading);
+      }
+    }
+  }
+  return headings;
+}
+
+/** Convert a Markdown heading into its deterministic anchor slug. */
+export function headingAnchor(heading: string): string {
+  return normalizeSlug(heading, { maxLength: 120, fallback: 'section' });
+}
+
+/** Derive category, source, title and year from a source document with overrides. */
