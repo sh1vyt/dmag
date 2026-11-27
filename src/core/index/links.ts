@@ -61,3 +61,44 @@ export function extractRawLinks(body: string): RawLink[] {
   return rawLinks;
 }
 
+function stripTitleAndAngle(raw: string): string {
+  const trimmed = raw.trim();
+  const angle = /^<([^>]+)>/.exec(trimmed);
+  if (angle) {
+    return angle[1];
+  }
+  return trimmed.replace(/\s+["'(].*["')]\s*$/, '').trim();
+}
+
+/** Resolve a POSIX relative link from a document directory, collapsing dots. */
+export function resolveInternalTarget(fromPath: string, rawTarget: string): string {
+  const [pathPart] = rawTarget.split(/[?#]/, 1);
+  const base = posix.dirname(fromPath.replace(/\\/g, '/'));
+  const resolved = posix.normalize(base === '.' ? pathPart : posix.join(base, pathPart));
+  return resolved.replace(/^\.\//, '').replace(/\\/g, '/');
+}
+
+function classifyTarget(raw: string, policy: IndexLinkPolicy): IndexLink['kind'] {
+  if (raw.startsWith('#')) {
+    return 'anchor';
+  }
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) {
+    return /^https?:\/\//i.test(raw) ? 'external' : 'other';
+  }
+  if (raw.startsWith('//')) {
+    return 'external';
+  }
+  void policy;
+  return 'internal';
+}
+
+function externalHost(raw: string): string | null {
+  try {
+    const url = new URL(raw.startsWith('//') ? `https:${raw}` : raw);
+    return url.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** Check all document links against the indexed document set. */
